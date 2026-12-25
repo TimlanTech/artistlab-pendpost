@@ -52,7 +52,7 @@ import { TAP_TARGET, TAP_TARGET_Y } from './components/ui/recipes.js';
 // Routable pages (hash-synced); composer/assets are still contextual overlays.
 const PAGES = ['planner', 'freigaben', 'activity', 'published', 'insights', 'radar', 'assets', 'setup', 'settings', 'clients', 'cloud'];
 const ARTISTLAB = true;
-const ARTISTLAB_PAGES = new Set(['planner', 'freigaben', 'published', 'assets', 'setup']);
+const ARTISTLAB_PAGES = new Set(['planner', 'composer', 'freigaben', 'published', 'assets', 'setup']);
 // Page id -> i18n key. The route id 'freigaben' is the internal page key and
 // stays as-is; its visible title is localized via nav.approvals. Resolved
 // through t() at render so the page chrome and the browser title agree.

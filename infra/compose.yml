@@ -3,7 +3,7 @@ name: artistlab-pendpost
 services:
   pendpost:
     build:
-      context: ..
+      context: .
       dockerfile: Dockerfile
     restart: unless-stopped
     environment:
@@ -21,7 +21,7 @@ services:
       - ./entrypoint.sh:/opt/artistlab/entrypoint.sh:ro
     entrypoint: ["/bin/sh", "/opt/artistlab/entrypoint.sh"]
     healthcheck:
-      test: ["CMD", "node", "-e", "const r=require('http').get('http://127.0.0.1:8090/api/health',res=>process.exit(res.statusCode===200?0:1));r.on('error',()=>process.exit(1));r.setTimeout(4000,()=>{r.destroy();process.exit(1)})"]
+      test: ["CMD", "node", "-e", "const r=require('http').get('http://127.0.0.1:8090/api/health',{headers:{'x-artistlab-health-check':process.env.ARTISTLAB_GATEWAY_SECRET,'host':process.env.ARTISTLAB_PUBLIC_HOST}},res=>process.exit(res.statusCode===200?0:1));r.on('error',()=>process.exit(1));r.setTimeout(4000,()=>{r.destroy();process.exit(1)})"]
       interval: 20s
       timeout: 5s
       retries: 10
