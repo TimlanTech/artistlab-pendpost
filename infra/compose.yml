@@ -1,0 +1,49 @@
+name: artistlab-pendpost
+
+services:
+  pendpost:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      PENDPOST_ROOT: /workspace
+      PENDPOST_AUTH_TOKEN_FILE: /run/secrets/gateway_token
+      PENDPOST_PUBLIC_HOST: app.artistlab.timlan.co.uk
+      ARTISTLAB_MODE: "1"
+      ARTISTLAB_PUBLIC_HOST: app.artistlab.timlan.co.uk
+      ARTISTLAB_GATEWAY_SECRET_FILE: /run/secrets/artistlab_gateway_secret
+    secrets:
+      - gateway_token
+      - artistlab_gateway_secret
+    volumes:
+      - pendpost-workspace:/workspace
+      - ./entrypoint.sh:/opt/artistlab/entrypoint.sh:ro
+    entrypoint: ["/bin/sh", "/opt/artistlab/entrypoint.sh"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "const r=require('http').get('http://127.0.0.1:8090/api/health',res=>process.exit(res.statusCode===200?0:1));r.on('error',()=>process.exit(1));r.setTimeout(4000,()=>{r.destroy();process.exit(1)})"]
+      interval: 20s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  proxy:
+    image: caddy:2.11.2-alpine
+    restart: unless-stopped
+    depends_on: [pendpost]
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  pendpost-workspace:
+  caddy-data:
+  caddy-config:
+
+secrets:
+  gateway_token:
+    file: ./secrets/gateway_token
+  artistlab_gateway_secret:
+    file: ./secrets/artistlab_gateway_secret

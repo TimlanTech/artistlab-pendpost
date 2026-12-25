@@ -37,6 +37,7 @@ import { bootReviewServer } from './lib/review-server.mjs';
 import { healConnection, resealChangedBrands } from './lib/cloud-client.mjs';
 import { startHealthSchedule } from './lib/health.mjs';
 import { authGateEnabled, checkAuth, bindRefusal } from './lib/flags.mjs';
+import { artistLabEnabled, artistLabPublicHosts, withAuthorizedArtist } from './lib/artistlab-auth.mjs';
 import { assertMockRootAllowed } from './lib/mode.mjs';
 import { setSessionOrigins, writeStudioTokenFile, STUDIO_TOKEN_HEADER } from './lib/studio-token.mjs';
 
@@ -102,6 +103,11 @@ const ALLOWED_HOSTS = new Set([
 // allowed too. PENDPOST_PUBLIC_HOST is a comma-list of host[:port] (e.g.
 // "pendpost.example.com" or "100.64.0.2:8090"). With the loopback default the gate
 // is OFF and these allowlists stay byte-for-byte unchanged.
+for (const host of artistLabPublicHosts()) {
+  ALLOWED_HOSTS.add(host);
+  ALLOWED_ORIGINS.add(`https://${host}`);
+}
+
 if (authGateEnabled()) {
   for (const h of String(process.env.PENDPOST_PUBLIC_HOST || '')
     .split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)) {
@@ -151,6 +157,14 @@ const server = http.createServer(async (req, res) => {
   // mcp, media, spa) on a missing/wrong bearer token. The readiness probe
   // (GET /api/health) is exempt so always-on platform health checks (Fly, Render,
   // Railway) work without the token; it returns only setup/readiness status.
+  if (artistLabEnabled()) {
+    return withAuthorizedArtist(req, res, async () => {
+      if (url.pathname === '/mcp') return sendJson(res, 403, errorBody('invalid_input', 'Agent access is not enabled for ArtistLab'));
+      if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
+      if (url.pathname === '/media') return serveMedia(req, res, url);
+      return serveStatic(req, res, url);
+    });
+  }
   if (!(req.method === 'GET' && url.pathname === '/api/health')) {
     const gate = checkAuth(req);
     if (!gate.ok) {

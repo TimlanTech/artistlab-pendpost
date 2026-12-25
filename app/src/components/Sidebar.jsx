@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { CalendarDays, Activity, BarChart3, CheckCircle2, Play, Pause, Plus, Settings, ChevronRight, ChevronDown, Clock, FolderOpen, Users, Send, Wrench, LifeBuoy, Cloud, CornerUpLeft, Radar, Loader2, TriangleAlert } from 'lucide-react';
-import { setSchedulerRunning, useSignals } from '../lib/api.js';
+import { CalendarDays, Activity, CheckCircle2, Play, Pause, Plus, Settings, ChevronRight, ChevronDown, Clock, FolderOpen, Send, Wrench, LifeBuoy, CornerUpLeft, TriangleAlert } from 'lucide-react';
+import { setSchedulerRunning } from '../lib/api.js';
 import { useDeliveryState, cloudTone, localTone } from '../lib/cloud.js';
 import { fmtTime, fmtDayShort, fmtFull, STAIR } from '../lib/format.js';
 import { STATUS_INK, TAP_TARGET } from './ui/recipes.js';
 import { useT, tCount } from '../lib/i18n.js';
 import { INNER_SURFACE, PLATFORM_META, DISABLED_PRIMARY } from './ui.jsx';
-import ClientSwitcher from './ClientSwitcher.jsx';
 import { Popover, PopoverTrigger, PopoverContent, PopoverClose } from './ui/Popover.jsx';
 import { Tip } from './ui/Tooltip.jsx';
 import FeedbackDialog from './FeedbackDialog.jsx';
@@ -89,28 +88,14 @@ export function SchedulerToggle({ running, setupReady }) {
   );
 }
 
-export default function Sidebar({ accounts, posting, pendingCount, nextPost, nextPostIssue = null, setupReady, setupIncomplete, activePage, open, onNavigate, onNew, onNewThread, onOpenPost, onCreateProject, onBeforeSwitchClient, allClients = false, onAllClientsChange }) {
+export default function Sidebar({ accounts, pendingCount, nextPost, nextPostIssue = null, setupReady, setupIncomplete, activePage, open, onNavigate, onNew, onNewThread, onOpenPost, allClients = false }) {
   const t = useT();
   const [showFeedback, setShowFeedback] = useState(false);
-  // The Radar nav row reflects the live scan (owner ask 2026-07-20): while a research job
-  // runs, the Beta chip yields to a small spinner - and because this subscription shares the
-  // panel's query, the 3s job poll stays alive when the operator navigates away mid-scan.
-  // Off-radar it costs one cached read (staleTime); disabled Radar never fetches at all.
-  const radarEnabled = posting?.radar?.enabled === true;
-  const { data: radarFeed } = useSignals(radarEnabled);
-  const radarScanning = radarEnabled && (radarFeed?.jobs || []).some((j) => j.state === 'running');
   // New-signals count: how many signals were found since the last Radar visit (the same
   // localStorage clock the panel's "Neu" chips read). Rendered as a quiet count pill, like
   // Freigaben/Setup - it replaces the old unread dot (one signal, not two). Suppressed while
   // you are ON the page - the chips carry it there - and while scanning, where the spinner is
   // the louder truth. Zero => no badge at all (no "Beta" chip; that lives on the page header).
-  const radarNewCount = radarEnabled && !radarScanning && activePage !== 'radar' ? (() => {
-    try {
-      const seen = localStorage.getItem('pendpost.radar.lastSeen');
-      return seen ? (radarFeed?.items || []).filter((s) => s.foundAt && s.foundAt > seen).length : 0;
-    } catch { return 0; }
-  })() : 0;
-
   const schedulerRunning = Boolean(accounts?.scheduler?.running);
 
   // Delivery (contract B, owner 2026-11-01): the card says where the projects IN VIEW publish
@@ -169,13 +154,10 @@ export default function Sidebar({ accounts, posting, pendingCount, nextPost, nex
       className={`glass-panel fixed inset-y-4 left-4 z-50 flex w-60 shrink-0 flex-col gap-3 overflow-y-auto scrollbar-soft rounded-2xl p-4 transition-transform duration-200 motion-reduce:transition-none lg:w-sidebar lg:static lg:inset-auto lg:left-auto lg:z-10 lg:translate-x-0 lg:transition-none ${open ? 'translate-x-0' : 'invisible -translate-x-[calc(100%+1.5rem)] lg:visible'}`}
     >
       <div>
-        <p className="font-display text-lg font-bold text-brand dark:text-brand-light">pendpost</p>
-        <p className="font-display text-xs text-zinc-500 dark:text-zinc-400">{t('sidebar.tagline')}</p>
+        <p className="font-display text-lg font-bold text-brand dark:text-brand-light">ArtistLab</p>
+        <p className="font-display text-xs text-zinc-500 dark:text-zinc-400">Your music, everywhere you share it</p>
       </div>
 
-      {/* Multi-client switcher: the first thing the eye lands on, so the active
-          client is unmistakable (anti-goal: acting on the wrong client). */}
-      <ClientSwitcher onManage={() => onNavigate('clients')} onCreate={onCreateProject} onBeforeSwitch={onBeforeSwitchClient} allClients={allClients} onAllClientsChange={onAllClientsChange} />
 
       {/* Primary action: always one click away. The tooltip surfaces the
           otherwise-undiscoverable ⌘K palette (no inline kbd chip - it cost the
@@ -240,26 +222,9 @@ export default function Sidebar({ accounts, posting, pendingCount, nextPost, nex
         />
         <NavItem icon={Send} label={t('nav.published')} active={activePage === 'published'} onClick={() => onNavigate('published')} />
         <NavItem icon={Activity} label={t('nav.activity')} active={activePage === 'activity'} onClick={() => onNavigate('activity')} />
-        <NavItem icon={BarChart3} label={t('nav.insights')} active={activePage === 'insights'} onClick={() => onNavigate('insights')} />
-        {/* Radar (spec 32) social listening: while a scan runs the badge is a spinner; otherwise
-            it is a quiet count of signals found since your last visit (nothing when there are none).
-            "Beta" is not shown here - it lives on the Radar page header. The page itself gates on
-            posting.radar.enabled (off by default), like the cloud row. */}
-        <NavItem
-          icon={Radar}
-          label={t('nav.radar')}
-          badge={radarScanning ? <Loader2 size={11} className="animate-spin" aria-hidden="true" /> : (radarNewCount > 0 ? String(radarNewCount) : undefined)}
-          badgeLabel={radarScanning ? t('sidebar.radarScanning') : (radarNewCount > 0 ? t('sidebar.radarNewBadge', { count: radarNewCount }) : undefined)}
-          active={activePage === 'radar'}
-          onClick={() => onNavigate('radar')}
-        />
         <NavItem icon={FolderOpen} label={t('nav.assets')} active={activePage === 'assets'} onClick={() => onNavigate('assets')} />
-        <NavItem icon={Users} label={t('nav.clients')} active={activePage === 'clients'} onClick={() => onNavigate('clients')} />
+        <a href="/artist-page" className="flex w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-sm text-zinc-600 transition hover:bg-zinc-200/50 focus-visible:ring-2 focus-visible:ring-brand dark:text-zinc-300 dark:hover:bg-zinc-800/50"><Send size={16} aria-hidden="true" /><span className="flex-1">Artist page</span></a>
         <div className="pt-1" aria-hidden="true" />
-        {/* Managed cloud: an OPTIONAL paid always-on runtime on top of the free
-            self-host core. The nav item is always present; the page itself gates
-            on the server's `enabled` flag (off by default). */}
-        <NavItem icon={Cloud} label={t('nav.cloud')} active={activePage === 'cloud'} onClick={() => onNavigate('cloud')} />
         {/* Setup nav with a calm "incomplete (N)" reflection: only when the
             server's setup signal is explicitly NOT ready. Skipped platforms are
             already excluded from the count server-side, so an all-skipped pendpost
@@ -334,7 +299,7 @@ export default function Sidebar({ accounts, posting, pendingCount, nextPost, nex
             <button
               type="button"
               data-delivery-card=""
-              onClick={() => onNavigate('cloud')}
+              onClick={() => onNavigate('setup')}
               className="min-w-0 flex-1 rounded-xl px-3 py-2 text-left transition hover:bg-zinc-200/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand dark:hover:bg-zinc-700/40"
             >
               <span className="flex items-center justify-between gap-2">

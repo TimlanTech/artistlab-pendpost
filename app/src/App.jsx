@@ -51,6 +51,8 @@ import { TAP_TARGET, TAP_TARGET_Y } from './components/ui/recipes.js';
 
 // Routable pages (hash-synced); composer/assets are still contextual overlays.
 const PAGES = ['planner', 'freigaben', 'activity', 'published', 'insights', 'radar', 'assets', 'setup', 'settings', 'clients', 'cloud'];
+const ARTISTLAB = true;
+const ARTISTLAB_PAGES = new Set(['planner', 'freigaben', 'published', 'assets', 'setup']);
 // Page id -> i18n key. The route id 'freigaben' is the internal page key and
 // stays as-is; its visible title is localized via nav.approvals. Resolved
 // through t() at render so the page chrome and the browser title agree.
@@ -183,7 +185,7 @@ export default function App() {
   const delivery = useDeliveryState({ allClients });
   const [page, setPage] = useState(() => {
     const h = window.location.hash.replace('#', '');
-    return PAGES.includes(h) ? h : 'planner';
+    return PAGES.includes(h) && (!ARTISTLAB || ARTISTLAB_PAGES.has(h)) ? h : 'planner';
   });
   // Evergreen recycling (dim-3 M1): the stored-insights read carries the shortlist
   // of aged winners worth re-sharing, enabled only on Published so the archive
@@ -334,6 +336,10 @@ export default function App() {
 
   // Keep the URL hash in step with the active page so a reload restores it.
   useEffect(() => {
+    if (ARTISTLAB && !ARTISTLAB_PAGES.has(page)) {
+      setPage('planner');
+      return;
+    }
     if (PAGES.includes(page) && window.location.hash !== `#${page}`) {
       window.history.replaceState(null, '', `#${page}`);
     }
@@ -383,7 +389,7 @@ export default function App() {
   // "pendpost - <client> - <page>", so the operator always knows the client.
   useEffect(() => {
     const clientName = activeClient?.displayName;
-    document.title = ['pendpost', clientName, t(PAGE_TITLE_KEYS[page] || page)].filter(Boolean).join(' · ');
+    document.title = ['ArtistLab', clientName, t(PAGE_TITLE_KEYS[page] || page)].filter(Boolean).join(' · ');
   }, [activeClient?.displayName, page, t]);
 
   // Issue 6: the ONE campaigns list every downstream derivation reads. Off, it is
