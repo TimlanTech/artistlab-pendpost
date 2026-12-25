@@ -37,10 +37,10 @@ test('a different artist cannot see or create another workspace', () => {
 test('forged, expired and unsigned identities are rejected', () => {
   assert.equal(artistIdentity({ headers: {} }), null);
   const forged = signed('artist-one');
-  forged['x-artistlab-signature'] = 'invalid';
+  forged.headers['x-artistlab-signature'] = 'invalid';
   assert.equal(artistIdentity(forged), null);
   const expired = signed('artist-one');
-  expired['x-artistlab-timestamp'] = String(Date.now() - 121_000);
+  expired.headers['x-artistlab-timestamp'] = String(Date.now() - 121_000);
   assert.equal(artistIdentity(expired), null);
 });
 
